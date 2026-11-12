@@ -1,0 +1,118 @@
+# AstralMC Process Checker (AstralChecks)
+
+Comprobador oficial del servidor **AstralMC** (`astralmc.cc`) para revisar tu PC **antes de una SS (screenshare)**.
+
+⬇️ **Descarga:** [AstralChecks.exe](https://github.com/OldVersion24/AstralMC-ProcessChecker/releases/latest/download/AstralChecks.exe)
+📜 **Reglas:** [Bypass Attempt (servicios obligatorios)](https://astralmc-1.gitbook.io/astralmc/astral-rules/bypass-attempt) · [Cómo activar los servicios](https://astralmc-1.gitbook.io/astralmc/astral-rules/servicios-windows) · [Modified](https://astralmc-1.gitbook.io/astralmc/astral-rules/modified)
+
+## Para qué sirve
+
+Para hacer una SS necesitamos que ciertos **servicios de Windows** estén activos. Si están apagados, la SS no se puede hacer y se sanciona. Con este programa lo compruebas tú mismo en un minuto, antes de que te llamen.
+
+Úsalo sobre todo si:
+
+- Tu Windows es **modificado** (Atlas, ReviOS, Tiny11, "optimizados", debloaters…).
+- Usaste programas de "optimización" o "más FPS" que apagan servicios.
+- Tu PC es nueva o te la armó otra persona y no sabes cómo viene.
+- Solo quieres asegurarte de que todo está bien.
+
+**Los 9 servicios obligatorios** (deben salir en verde):
+
+| Servicio | Qué es |
+|---|---|
+| `bam` | Background Activity Moderator |
+| `PcaSvc` | Asistente de compatibilidad de programas |
+| `SysMain` | SysMain (antes Superfetch) |
+| `BFE` | Motor de filtrado base (lo usa el firewall) |
+| `DiagTrack` | Experiencias del usuario y telemetría |
+| `DPS` | Servicio de directivas de diagnóstico |
+| `DcomLaunch` | Iniciador de procesos de servidor DCOM |
+| `EventLog` | Registro de eventos de Windows |
+| `PlugPlay` | Plug and Play |
+
+Son servicios que Windows trae **activos de fábrica**. Tenerlos encendidos no baja tus FPS de forma apreciable.
+
+## Uso
+
+1. Descarga `AstralChecks.exe` (solo desde este repositorio).
+2. Ábrelo y acepta el aviso de **administrador** (hace falta para poder leer los servicios, el Prefetch y los registros de Windows).
+3. Espera 1–3 minutos. Al terminar se abre un **informe** en tu navegador.
+4. Mira la sección **Servicios**: todo debe estar en **verde (OK)**.
+5. Si algo sale en **rojo**, cada punto trae el comando para arreglarlo con un botón **Copiar**. Pégalo en CMD como administrador, reinicia el PC y vuelve a ejecutar AstralChecks.
+6. Si no sabes arreglar algo o te sale *error 1058* (servicio deshabilitado), abre un ticket **antes** de la SS.
+
+> Windows SmartScreen o el antivirus pueden avisar porque el `.exe` no está firmado y pide administrador. Pulsa "Más información" → "Ejecutar de todas formas", o ejecuta el `.py` directamente con Python (ver abajo).
+
+## Qué revisa
+
+| Sección | Qué mira |
+|---|---|
+| **Servicios** | Que los 9 servicios estén en ejecución, con su tipo de inicio correcto, su DLL original de Windows y que no hayan sido descargados. Firma de Microsoft de `sysmain.dll` y `fileinfo.sys`. |
+| Registro | Prefetch activado, registros de PowerShell y de eventos activos, CMD/regedit/Administrador de tareas no bloqueados, BAM, exclusiones de Defender. |
+| Carpetas y permisos | Prefetch, Temp, Recientes, jumplists, logs de eventos y `.minecraft`: que existan, no estén vacíos ni bloqueados con permisos «Denegar». |
+| Journaling (USN) | Que el journal de NTFS exista y no se haya borrado/recreado. |
+| PowerShell y launcher | Historial de PowerShell y `javalauncher.log` intactos. |
+| Hora del sistema | Reloj sincronizado y sin cambios de hora sospechosos; logs de eventos no borrados. |
+| Red y navegadores | Archivo `hosts`, firewall, proxy y políticas/extensiones que bloqueen páginas o descargas. |
+
+Lo más importante es la sección **Servicios**. Los demás puntos te avisan de cosas que pueden dificultar la SS; un aviso en amarillo **no** es una sanción por sí solo.
+
+## Qué NO hace
+
+- **No modifica nada**: solo lee. Los comandos de "Cómo arreglarlo" los ejecutas tú.
+- **No envía nada a internet**: el informe se guarda en tu PC, junto al `.exe`. La única conexión es una consulta de hora a un servidor NTP público (`time.windows.com`) para comparar tu reloj.
+- No instala nada ni se queda abierto.
+
+**Privacidad:** el informe incluye el nombre de tu PC, rutas de archivos (por ejemplo, lo que borraste a la papelera en los últimos 3 días) y tus extensiones del navegador. Es solo para ti; compártelo con el staff únicamente si te lo piden.
+
+## Verificación
+
+El `.exe` de la Release se compila directamente desde `AstralChecks.py` de este repositorio con PyInstaller. El SHA-256 está en las notas de la Release. Para comprobarlo:
+
+```bat
+certutil -hashfile AstralChecks.exe SHA256
+```
+
+### Ejecutarlo con Python (sin .exe)
+
+Requiere Windows 10/11 y Python 3 (probado en 3.11 y 3.12). Sin dependencias externas.
+
+```bat
+python AstralChecks.py
+```
+
+### Compilarlo tú mismo
+
+```bat
+pip install pyinstaller
+pyinstaller --onefile --uac-admin --name AstralChecks AstralChecks.py
+```
+
+El `.exe` queda en `dist\`. También puedes usar `build.bat`.
+
+### Opciones
+
+```
+--out RUTA            dónde guardar el informe HTML
+--json                guarda también el informe en .json
+--skip-journal        salta la lectura del journal USN (más rápido)
+--launcher-log RUTA   ruta de tu javalauncher.log si usas otro launcher
+--no-open             no abrir el navegador al terminar
+--no-elevate          no pedir administrador (resultados incompletos)
+--no-pause            no esperar Enter al final
+```
+
+⚠️ Descárgalo solo desde este repositorio. Copias de otros sitios pueden estar modificadas.
+
+---
+
+## English
+
+**AstralMC Process Checker** is the official self-check tool of the AstralMC Minecraft server. Run it **before a screenshare (SS)** to make sure the 9 Windows services we need are running: `bam`, `PcaSvc`, `SysMain`, `BFE`, `DiagTrack`, `DPS`, `DcomLaunch`, `EventLog` and `PlugPlay`. If any of them is stopped, the SS can't continue and you will be punished.
+
+- **Read-only:** it changes nothing and uploads nothing. The HTML report stays on your PC. The only network request is an NTP time query.
+- Needs administrator rights to read services, Prefetch and Windows logs.
+- Every red item comes with the command to fix it (copy button). Fix, reboot, run it again.
+- The `.exe` is built from `AstralChecks.py` with PyInstaller; the SHA-256 is in the Release notes. You can also run `python AstralChecks.py` or build it yourself (see above).
+
+Download it only from this repository.

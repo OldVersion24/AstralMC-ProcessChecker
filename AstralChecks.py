@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-AstralChecks v0.2 - Autochequeo de PC antes de una screenshare (Minecraft).
+AstralChecks v0.3 - Autochequeo de PC antes de una screenshare (Minecraft).
 SOLO LECTURA: no modifica nada. Genera un informe HTML con instrucciones de arreglo.
 
 Uso:   python AstralChecks.py [--out informe.html] [--no-open] [--skip-journal]
@@ -290,7 +290,8 @@ def check_registry():
         d = dt.datetime.fromtimestamp(idate)
         days = (dt.datetime.now() - d).days
         st = WARN if days < 7 else INFO
-        add(cat, "Fecha de instalación de Windows", st, f"{fmt(d)} ({ago(d)}). Una instalación/reseteo muy reciente borra todo el historial forense.",
+        add(cat, "Fecha de instalación de Windows", st, f"{fmt(d)} ({ago(d)})."
+            + (" Una instalación o reseteo muy reciente borra el historial de Windows." if st == WARN else ""),
             "" if st == INFO else "Si reinstalaste/reseteaste Windows hace poco, avísalo al staff antes de la SS.")
 
     # Tamaño y ruta de los logs de eventos
@@ -317,7 +318,9 @@ def check_registry():
         e = ex[0]
         for k, lab in (("Path", "Ruta"), ("Proc", "Proceso"), ("Ext", "Extensión")):
             for x in e.get(k) or []:
-                lines.append(f"{lab}: {x}")
+                # Sin exclusiones PowerShell devuelve null; sin admin, "N/A: Must be an administrator..."
+                if x and not str(x).startswith("N/A"):
+                    lines.append(f"{lab}: {x}")
     for sub in ("Paths", "Processes", "Extensions"):
         for n in (reg_values("HKLM", r"SOFTWARE\Microsoft\Windows Defender\Exclusions" + "\\" + sub) or {}):
             if f"{sub}: {n}" not in lines and not any(n in l for l in lines):
@@ -690,7 +693,9 @@ def check_journal():
         return
     pf = [h for h in hits if re.search(r"\.pf(\W|$)", h, re.I)]
     pf_del = [h for h in pf if DEL_RE.search(h)]
-    lnk_del = [h for h in hits if re.search(r"\.lnk(\W|$)|destinations-ms", h, re.I) and DEL_RE.search(h)]
+    # Los ~RFxxxx.TMP son copias temporales que Windows crea y borra solo al actualizar los jumplists
+    lnk_del = [h for h in hits if re.search(r"\.lnk(\W|$)|destinations-ms", h, re.I) and DEL_RE.search(h)
+               and not re.search(r"~RF[0-9a-f]+\.TMP", h, re.I)]
     crit = [h for h in hits if re.search(r"consolehost_history|javalauncher|\.evtx|sysmain|fileinfo\.sys", h, re.I)
             and (DEL_RE.search(h) or REN_RE.search(h))]
     add(cat, "Registros analizados", INFO, f"{total} entradas del journal revisadas (últimos ~300 MB).")
@@ -699,7 +704,7 @@ def check_journal():
             "Windows borra .pf antiguos solo de uno en uno. Si limpiaste el Prefetch tú, avísalo al staff.")
     else:
         add(cat, "Eliminaciones de .pf", OK, f"{len(pf_del)} (normal: Windows recorta el Prefetch)")
-    if len(lnk_del) >= 50:
+    if len(lnk_del) >= 100:  # Windows recorta «Recientes» poco a poco; cientos de golpe = limpieza
         add(cat, "Borrado masivo de accesos recientes (.lnk / jumplists)", WARN,
             f"{len(lnk_del)} eliminaciones.\n" + "\n".join(lnk_del[-10:]), "Avisa al staff si limpiaste «Recientes».")
     if crit:
@@ -831,9 +836,10 @@ def check_time():
     if off is None:
         add(cat, "No se pudo comparar con un servidor NTP", INFO, "Sin acceso a internet/UDP 123.")
     elif abs(off) > 60:
-        add(cat, "Reloj MUY desfasado", FAIL, f"Desfase de {off:+.0f} s respecto a {srv}.", "w32tm /resync /force\nAjustes -> Hora e idioma -> Sincronizar ahora.")
+        add(cat, "Reloj MUY desfasado", FAIL, f"Desfase de {off:+.0f} s respecto a {srv}.",
+            "net start w32time\nw32tm /resync /force\n(o Ajustes -> Hora e idioma -> Sincronizar ahora)")
     elif abs(off) > 5:
-        add(cat, "Reloj desfasado", WARN, f"Desfase de {off:+.1f} s respecto a {srv}.", "w32tm /resync /force")
+        add(cat, "Reloj desfasado", WARN, f"Desfase de {off:+.1f} s respecto a {srv}.", "net start w32time\nw32tm /resync /force")
     else:
         add(cat, "Reloj sincronizado", OK, f"Desfase de {off:+.2f} s respecto a {srv}.")
 
@@ -976,7 +982,8 @@ def check_network():
                     hard = hard or bool(perms & blockers)
         if flagged:
             add(cat, f"{bn}: {len(flagged)} extensiones con permisos para bloquear/filtrar webs o descargas", WARN if hard else INFO, "\n".join(flagged[:30]),
-                f"Abre {bn.lower()}://extensions , revisa cada una y elimina las que no reconozcas o no necesites.")
+                "Es normal en bloqueadores de anuncios y gestores de scripts (uBlock, AdBlock, Tampermonkey...). "
+                f"Solo asegúrate de reconocer cada una: abre {bn.lower()}://extensions y elimina las que no sepas qué son.")
         else:
             add(cat, f"{bn}: extensiones sin permisos de riesgo", OK, f"{total} extensiones revisadas")
 
@@ -1057,7 +1064,8 @@ def build_html(meta):
                 parts.append(f"<div class='fixl'><span>Cómo arreglarlo (CMD o PowerShell como administrador):</span><button class='cp'>Copiar</button></div><pre class='fx'>{e(f.fix)}</pre>")
             parts.append("</div>")
     parts.append("<p class='mut' style='margin-top:30px'>AstralChecks solo lee el estado del sistema; no modifica nada. "
-                 "Los comandos de «Cómo arreglarlo» los ejecutas tú, bajo tu responsabilidad.</p>"
+                 "Los comandos de «Cómo arreglarlo» los ejecutas tú, bajo tu responsabilidad.<br>"
+                 "¿Dudas? Abre un ticket en el Discord de AstralMC y adjunta este informe: el staff te ayuda.</p>"
                  f"<script>{JS}</script></div></body></html>")
     return "".join(parts)
 
@@ -1092,7 +1100,7 @@ def main():
         print("Pidiendo permisos de administrador...")
         elevate()
         return 0
-    print("== AstralChecks v0.2 ==  (solo lectura)\n")
+    print("== AstralChecks v0.3 ==  (solo lectura)\n")
     sid = ps("[Security.Principal.WindowsIdentity]::GetCurrent().User.Value")
     steps = [("Registro", check_registry), ("Servicios e integridad", check_services), ("Carpetas y permisos", lambda: check_folders(sid)),
              ("PowerShell y launcher", lambda: check_ps_history(sid, a.launcher_log)), ("Hora del sistema", check_time), ("Red, hosts y navegadores", check_network)]

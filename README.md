@@ -39,7 +39,7 @@ Son servicios que Windows trae **activos de fábrica**. Tenerlos encendidos no b
 3. Espera 1–3 minutos. Al terminar se abre un **informe** en tu navegador.
 4. Mira la sección **Servicios**: todo debe estar en **verde (OK)**.
 5. Si algo sale en **rojo**, cada punto trae el comando para arreglarlo con un botón **Copiar**. Pégalo en CMD como administrador, reinicia el PC y vuelve a ejecutar AstralChecks.
-6. Si no sabes arreglar algo o te sale *error 1058* (servicio deshabilitado), abre un ticket **antes** de la SS.
+6. Si tienes dudas, no sabes arreglar algo o te sale *error 1058* (servicio deshabilitado), abre un ticket **antes** de la SS y adjunta el informe (`AstralChecks_….html`): el staff te ayuda a revisarlo.
 
 > Windows SmartScreen o el antivirus pueden avisar porque el `.exe` no está firmado y pide administrador. Pulsa "Más información" → "Ejecutar de todas formas", o ejecuta el `.py` directamente con Python (ver abajo).
 
@@ -63,7 +63,7 @@ Lo más importante es la sección **Servicios**. Los demás puntos te avisan de 
 - **No envía nada a internet**: el informe se guarda en tu PC, junto al `.exe`. La única conexión es una consulta de hora a un servidor NTP público (`time.windows.com`) para comparar tu reloj.
 - No instala nada ni se queda abierto.
 
-**Privacidad:** el informe incluye el nombre de tu PC, rutas de archivos (por ejemplo, lo que borraste a la papelera en los últimos 3 días) y tus extensiones del navegador. Es solo para ti; compártelo con el staff únicamente si te lo piden.
+**Privacidad:** el informe incluye el nombre de tu PC, rutas de archivos (por ejemplo, lo que borraste a la papelera en los últimos 3 días) y tus extensiones del navegador. Es para ti; compártelo solo con el staff de AstralMC (por ejemplo, en un ticket si necesitas ayuda).
 
 ## Verificación
 

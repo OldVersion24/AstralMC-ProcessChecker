@@ -38,8 +38,13 @@ Son servicios que Windows trae **activos de fábrica**. Tenerlos encendidos no b
 2. Ábrelo y acepta el aviso de **administrador** (hace falta para poder leer los servicios, el Prefetch y los registros de Windows).
 3. Espera 1–3 minutos. Al terminar se abre un **informe** en tu navegador.
 4. Mira la sección **Servicios**: todo debe estar en **verde (OK)**.
-5. Si algo sale en **rojo**, cada punto trae el comando para arreglarlo con un botón **Copiar**. Pégalo en CMD como administrador, reinicia el PC y vuelve a ejecutar AstralChecks.
-6. Si tienes dudas, no sabes arreglar algo o te sale *error 1058* (servicio deshabilitado), abre un ticket **antes** de la SS y adjunta el informe (`AstralChecks_….html`): el staff te ayuda a revisarlo.
+5. Si algo sale en **rojo**, cada punto trae el comando para arreglarlo con un botón **Copiar**. Pégalo en CMD como administrador.
+6. Si tienes dudas, no sabes arreglar algo o te sale *error 1058* (servicio deshabilitado), abre un ticket **antes** de la SS y adjunta el informe (`AstralChecks_….html`): el SS Team te ayuda a revisarlo o a arreglarlo.
+7. **Reinicia el PC y vuelve a ejecutar AstralChecks** hasta que todo lo rojo salga en verde.
+
+> ⚠️ **Obligatorio: reiniciar después de arreglar.**
+> Si arreglaste algo en rojo, ya sea tú con los comandos del informe o el SS Team por ti, **tienes que reiniciar el PC y volver a escanearte** para comprobar que todo quedó encendido. Hazlo **antes** de abrir Minecraft.
+> Encender o reiniciar un servicio en la misma sesión (con el juego abierto, a mitad de la SS o sin reiniciar el PC) **puede ser motivo de sanción**. Arreglar a última hora no sirve: arregla, reinicia y escanéate de nuevo.
 
 > Windows SmartScreen o el antivirus pueden avisar porque el `.exe` no está firmado y pide administrador. Pulsa "Más información" → "Ejecutar de todas formas", o ejecuta el `.py` directamente con Python (ver abajo).
 
@@ -112,7 +117,8 @@ El `.exe` queda en `dist\`. También puedes usar `build.bat`.
 
 - **Read-only:** it changes nothing and uploads nothing. The HTML report stays on your PC. The only network request is an NTP time query.
 - Needs administrator rights to read services, Prefetch and Windows logs.
-- Every red item comes with the command to fix it (copy button). Fix, reboot, run it again.
+- Every red item comes with the command to fix it (copy button). You can also open a ticket and the SS Team will help you.
+- ⚠️ **Mandatory:** after fixing anything (yourself or with the SS Team's help), **restart your PC and scan again** to confirm everything is running, **before** opening Minecraft. Starting or restarting a service in the same session (game open, mid-SS or without rebooting) can be punished.
 - The `.exe` is built from `AstralChecks.py` with PyInstaller; the SHA-256 is in the Release notes. You can also run `python AstralChecks.py` or build it yourself (see above).
 
 Download it only from this repository.

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-AstralChecks v0.3 - Autochequeo de PC antes de una screenshare (Minecraft).
+AstralChecks v0.4 - Autochequeo de PC antes de una screenshare (Minecraft).
 SOLO LECTURA: no modifica nada. Genera un informe HTML con instrucciones de arreglo.
 
 Uso:   python AstralChecks.py [--out informe.html] [--no-open] [--skip-journal]
@@ -399,7 +399,8 @@ def check_services():
         issues, fix = [], []
         svc_key = "SYSTEM\\CurrentControlSet\\Services\\" + name
         fixc = (f"sc config {name} start= {scarg}\nnet start {name}\n"
-                "Si da «acceso denegado»:\n" + fx_set("HKLM", svc_key, "Start", snum) + "\nReinicia el PC.")
+                "Si da «acceso denegado»:\n" + fx_set("HKLM", svc_key, "Start", snum) +
+                "\nDespués, SIEMPRE: reinicia el PC y vuelve a ejecutar AstralChecks.")
         st = OK
         if r["StartMode"] == "Disabled" or r["StartMode"] not in starts:
             issues.append(f"Tipo de inicio = {r['StartMode']} (esperado: {'/'.join(sorted(starts))})")
@@ -1035,7 +1036,8 @@ def build_html(meta):
     order = [FAIL, WARN, INFO, OK]
     cnt = {s: sum(1 for f in FINDINGS if f.status == s) for s in order}
     if cnt[FAIL]:
-        verdict = f"Se han encontrado {cnt[FAIL]} problema(s) importante(s). Sigue las instrucciones de cada punto en rojo y vuelve a ejecutar AstralChecks."
+        verdict = (f"Se han encontrado {cnt[FAIL]} problema(s) importante(s). Arregla cada punto en rojo (tú mismo o con ayuda "
+                   "del SS Team por ticket), REINICIA EL PC y vuelve a ejecutar AstralChecks para comprobar que todo quedó en verde.")
     elif cnt[WARN]:
         verdict = f"No hay fallos críticos, pero hay {cnt[WARN]} aviso(s) que conviene revisar."
     else:
@@ -1048,7 +1050,11 @@ def build_html(meta):
     parts = [f"<!doctype html><html lang='es'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>"
              f"<title>AstralChecks · Informe</title><style>{CSS}</style></head><body><div class='w'>"
              f"<h1>AstralChecks</h1><div class='mut'>Informe generado el {e(meta['when'])} · {e(meta['host'])} · {e(meta['os'])} · administrador: {'sí' if meta['admin'] else 'NO (resultados incompletos)'}</div>"
-             f"<div class='verdict'>{e(verdict)}</div><div class='sum'>"
+             f"<div class='verdict'>{e(verdict)}</div>"
+             "<div class='verdict' style='border-left:5px solid var(--fail)'>&#128257; OBLIGATORIO: después de arreglar cualquier punto "
+             "(con los comandos del informe o con ayuda del SS Team), <u>reinicia el PC</u> y vuelve a ejecutar AstralChecks para "
+             "comprobar que todo quedó encendido. Hazlo ANTES de abrir Minecraft: un servicio encendido o reiniciado en la misma "
+             "sesión, sin reiniciar el PC, puede ser motivo de sanción.</div><div class='sum'>"
              f"<div><b style='color:var(--fail)'>{cnt[FAIL]}</b>Críticos</div><div><b style='color:var(--warn)'>{cnt[WARN]}</b>Avisos</div>"
              f"<div><b style='color:var(--info)'>{cnt[INFO]}</b>Información</div><div><b style='color:var(--ok)'>{cnt[OK]}</b>Correctos</div></div>"
              "<div class='bar'><button class='on' data-s='ALL'>Todos</button><button data-s='FAIL'>Críticos</button><button data-s='WARN'>Avisos</button>"
@@ -1100,7 +1106,7 @@ def main():
         print("Pidiendo permisos de administrador...")
         elevate()
         return 0
-    print("== AstralChecks v0.3 ==  (solo lectura)\n")
+    print("== AstralChecks v0.4 ==  (solo lectura)\n")
     sid = ps("[Security.Principal.WindowsIdentity]::GetCurrent().User.Value")
     steps = [("Registro", check_registry), ("Servicios e integridad", check_services), ("Carpetas y permisos", lambda: check_folders(sid)),
              ("PowerShell y launcher", lambda: check_ps_history(sid, a.launcher_log)), ("Hora del sistema", check_time), ("Red, hosts y navegadores", check_network)]

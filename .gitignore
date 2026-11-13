@@ -7,3 +7,4 @@ AstralChecks_*.json
 target/
 *.key
 .superpowers/
+!crates/core/tests/dev-staff.key

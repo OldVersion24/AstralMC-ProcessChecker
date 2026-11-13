@@ -68,6 +68,8 @@ Lo más importante es la sección **Servicios**. Los demás puntos te avisan de 
 - **No envía nada a internet**: el informe se guarda en tu PC, junto al `.exe`. La única conexión es una consulta de hora a un servidor NTP público (`time.windows.com`) para comparar tu reloj.
 - No instala nada ni se queda abierto.
 
+**ID de máquina cifrado (v1.0):** el informe incluye un bloque visible, «ID de informe» (`AST1-…`), con un identificador cifrado de tu PC (derivado de la BIOS, la placa, el disco y el `MachineGuid`). Solo el staff de AstralMC puede leerlo con su herramienta. No contiene tu nombre ni ninguna otra identidad, y sigue sin enviarse a ningún sitio: el informe se queda en tu PC.
+
 **Privacidad:** el informe incluye el nombre de tu PC, rutas de archivos (por ejemplo, lo que borraste a la papelera en los últimos 3 días) y tus extensiones del navegador. Es para ti; compártelo solo con el staff de AstralMC (por ejemplo, en un ticket si necesitas ayuda).
 
 ## Verificación
@@ -94,6 +96,16 @@ pyinstaller --onefile --uac-admin --name AstralChecks AstralChecks.py
 ```
 
 El `.exe` queda en `dist\`. También puedes usar `build.bat`.
+
+### Herramienta de staff (Rust)
+
+```bat
+cargo build --release --locked
+staff keygen --out RUTA          :: crea astral-staff.key; imprime la clave pública para crates/checker/pubkey.txt
+staff read informe.html --key RUTA\astral-staff.key
+```
+
+`staff read` muestra el HWID y avisa (código de salida 2) si los resultados del HTML no coinciden con el bloque cifrado. La clave privada no se sube nunca al repositorio. `crates/checker/pubkey.txt` contiene una clave de **pruebas**: se reemplaza antes de cada Release.
 
 ### Opciones
 

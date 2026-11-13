@@ -109,7 +109,7 @@ pub fn evaluate(sp: &Spec, info: &SvcInfo, service_dll: Option<&str>, modules: O
 }
 
 #[cfg(windows)]
-mod scm {
+pub(crate) mod scm {
     use super::SvcInfo;
     use std::ptr::null;
     use windows_sys::Win32::System::Diagnostics::ToolHelp::*;
@@ -197,7 +197,7 @@ mod scm {
 }
 
 #[cfg(not(windows))]
-mod scm {
+pub(crate) mod scm {
     use super::SvcInfo;
     pub fn query(_: &str) -> Option<SvcInfo> { None }
     pub fn modules(_: u32) -> Option<Vec<String>> { None }

@@ -91,7 +91,7 @@ fn f(title: impl Into<String>, status: Status, detail: impl Into<String>, fix: i
     Finding { cat: "Registro".into(), title: title.into(), status, detail: detail.into(), fix: fix.into() }
 }
 
-fn current_sid() -> Option<String> {
+pub fn current_sid() -> Option<String> {
     let (_, o) = crate::util::run("whoami", &["/user", "/fo", "csv", "/nh"]);
     o.trim().split(',').nth(1).map(|s| s.trim().trim_matches('"').to_string()).filter(|s| s.starts_with("S-1-"))
 }

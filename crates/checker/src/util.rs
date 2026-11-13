@@ -43,3 +43,71 @@ mod tests {
         assert_eq!(unix_to_utc(1_700_000_000), "2023-11-14T22:13:20Z");
     }
 }
+
+pub fn finding(cat: &str, title: impl Into<String>, status: astral_core::Status, detail: impl Into<String>, fix: impl Into<String>) -> astral_core::Finding {
+    astral_core::Finding { cat: cat.into(), title: title.into(), status, detail: detail.into(), fix: fix.into() }
+}
+
+/// "AAAA-MM-DDTHH:MM:SS" (con o sin `Z`) interpretado como UTC → segundos Unix.
+pub fn parse_iso_utc(s: &str) -> Option<i64> {
+    let b = s.trim().trim_end_matches('Z');
+    let (d, t) = b.split_once('T').or_else(|| b.split_once(' '))?;
+    let n = |x: &str| x.parse::<i64>().ok();
+    let mut dp = d.split('-');
+    let (y, m, day) = (n(dp.next()?)?, n(dp.next()?)?, n(dp.next()?)?);
+    let mut tp = t.split(':');
+    let (h, mi, se) = (n(tp.next()?)?, n(tp.next()?)?, n(tp.next()?.split('.').next()?)?);
+    let (y2, m2) = if m <= 2 { (y - 1, m + 9) } else { (y, m - 3) };
+    let era = y2.div_euclid(400);
+    let yoe = y2.rem_euclid(400);
+    let doy = (153 * m2 + 2) / 5 + day - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    Some((era * 146097 + doe - 719468) * 86400 + h * 3600 + mi * 60 + se)
+}
+
+/// "hace N días/horas/minutos"
+pub fn ago(secs: i64) -> String {
+    let d = (now_secs() - secs).max(0);
+    match d {
+        0..=3599 => format!("hace {} min", d / 60),
+        3600..=86399 => format!("hace {} h", d / 3600),
+        _ => format!("hace {} días", d / 86400),
+    }
+}
+
+/// FILETIME (100 ns desde 1601) → segundos Unix.
+pub fn filetime_to_unix(ft: u64) -> i64 {
+    (ft / 10_000_000) as i64 - 11_644_473_600
+}
+
+pub fn ps(script: &str) -> String {
+    run("powershell", &["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script]).1.trim().to_string()
+}
+
+/// Ejecuta PowerShell y devuelve la salida JSON como lista (un objeto suelto → lista de uno).
+pub fn psj(script: &str) -> Vec<serde_json::Value> {
+    let wrapped = format!("[Console]::OutputEncoding=[Text.Encoding]::UTF8; @(& {{ {script} }}) | ConvertTo-Json -Compress -Depth 4");
+    let out = ps(&wrapped);
+    match serde_json::from_str::<serde_json::Value>(&out) {
+        Ok(serde_json::Value::Array(a)) => a,
+        Ok(serde_json::Value::Null) | Err(_) => vec![],
+        Ok(v) => vec![v],
+    }
+}
+
+pub fn psq(s: &str) -> String {
+    format!("'{}'", s.replace('\'', "''"))
+}
+
+#[cfg(test)]
+mod tests2 {
+    use super::*;
+    #[test]
+    fn iso_and_filetime() {
+        assert_eq!(parse_iso_utc("2023-11-14T22:13:20"), Some(1_700_000_000));
+        assert_eq!(parse_iso_utc("2023-11-14T22:13:20Z"), Some(1_700_000_000));
+        assert_eq!(parse_iso_utc("basura"), None);
+        assert_eq!(filetime_to_unix(133_444_736_000_000_000), 1_700_000_000);
+        assert_eq!(psq("a'b"), "'a''b'");
+    }
+}

@@ -41,6 +41,16 @@ pub struct Hwid {
     pub low_reliability: bool,
 }
 
+/// HWID derivado de las fuentes fiables, en el orden de `SOURCES`.
+pub fn hwid_from_sources(sources: &[SourceHash]) -> String {
+    let parts: Vec<String> = SOURCES
+        .iter()
+        .filter_map(|n| sources.iter().find(|s| s.name == *n && s.reliable))
+        .filter_map(|s| s.hash.as_ref().map(|h| format!("{}={h}", s.name)))
+        .collect();
+    sha_hex(&parts.join("\n"))
+}
+
 pub fn compute_hwid(raw: &[(&str, Option<String>)]) -> Hwid {
     let mut sources = Vec::new();
     let mut parts = Vec::new();
@@ -56,7 +66,7 @@ pub fn compute_hwid(raw: &[(&str, Option<String>)]) -> Hwid {
         };
         sources.push(sh);
     }
-    Hwid { hwid: sha_hex(&parts.join("\n")), low_reliability: parts.len() < 2, sources }
+    Hwid { hwid: hwid_from_sources(&sources), low_reliability: parts.len() < 2, sources }
 }
 
 /// Mismo PC probable: 3 o más fuentes fiables coinciden. Las no fiables nunca cuentan.
@@ -90,6 +100,12 @@ mod tests {
         let a = compute_hwid(&raw(["AbC-1", "SN1", "D1", "G1"]));
         let b = compute_hwid(&raw(["  abc-1 ", "sn1", "d1", "g1"]));
         assert_eq!(a, b);
+    }
+
+    #[test]
+    fn hwid_from_sources_matches_compute() {
+        let h = compute_hwid(&raw(["u1", "", "d1", "g1"]));
+        assert_eq!(hwid_from_sources(&h.sources), h.hwid);
     }
 
     #[test]

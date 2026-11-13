@@ -75,3 +75,17 @@ fn read_fails_cleanly_without_block() {
     let out = staff().arg("read").arg(&r).arg("--key").arg(d.path().join("astral-staff.key")).output().unwrap();
     assert_eq!(out.status.code(), Some(1));
 }
+
+#[test]
+fn read_flags_hwid_not_matching_sources_and_strips_escapes() {
+    let (d, pk) = setup();
+    let f: Vec<Finding> = vec![];
+    let p = IdPayload { v: 1, hwid: "\x1b[31mfalso".into(), low_reliability: false, sources: vec![], findings_hash: findings_hash(&f), utc: "\x1b]0;x\x07".into(), checker: "1".into() };
+    let html = format!("{}{}", render_block(&seal(&p, &pk).unwrap()), render_findings_json(&f));
+    let r = d.path().join("t.html");
+    fs::write(&r, html).unwrap();
+    let out = staff().arg("read").arg(&r).arg("--key").arg(d.path().join("astral-staff.key")).output().unwrap();
+    assert_eq!(out.status.code(), Some(2));
+    assert!(!String::from_utf8(out.stdout).unwrap().contains('\x1b'));
+    assert!(String::from_utf8(out.stderr).unwrap().contains("no coincide con sus fuentes"));
+}

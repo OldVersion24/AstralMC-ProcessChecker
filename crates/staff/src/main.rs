@@ -1,4 +1,4 @@
-use astral_core::{extract_findings, extract_token, findings_hash, generate_keypair, open};
+use astral_core::{extract_findings, hwid_from_sources, extract_token, findings_hash, generate_keypair, open};
 use clap::{Parser, Subcommand};
 use std::{fs, path::PathBuf, process::ExitCode};
 
@@ -42,20 +42,35 @@ fn keygen(out: PathBuf) -> Result<u8, String> {
     Ok(0)
 }
 
+/// Quita caracteres de control (p. ej. ESC) antes de imprimir datos del informe.
+fn clean(s: &str) -> String {
+    s.chars().map(|c| if c.is_control() { '?' } else { c }).collect()
+}
+
+fn is_hex64(s: &str) -> bool {
+    s.len() == 64 && s.bytes().all(|b| b.is_ascii_hexdigit())
+}
+
 fn read(informe: PathBuf, key: PathBuf) -> Result<u8, String> {
     let html = fs::read_to_string(&informe).map_err(|e| format!("no se pudo leer {}: {e}", informe.display()))?;
     let secret = fs::read_to_string(&key).map_err(|e| format!("no se pudo leer la clave: {e}"))?;
     let token = extract_token(&html).ok_or("el informe no contiene bloque de ID")?;
     let p = open(&token, &secret).map_err(|e| e.to_string())?;
-    println!("HWID:        {}", p.hwid);
+    println!("HWID:        {}", clean(&p.hwid));
     println!("Fiabilidad:  {}", if p.low_reliability { "BAJA (menos de 2 fuentes fiables)" } else { "normal" });
-    println!("Fecha UTC:   {}", p.utc);
-    println!("Versión:     {}", p.checker);
+    println!("Fecha UTC:   {}", clean(&p.utc));
+    println!("Versión:     {}", clean(&p.checker));
     for s in &p.sources {
-        println!("  {:<13} {}", s.name, if s.reliable { s.hash.as_deref().unwrap_or("-") } else { "no fiable" });
+        let h = if s.reliable { clean(s.hash.as_deref().unwrap_or("-")) } else { "no fiable".into() };
+        println!("  {:<13} {}", clean(&s.name), h);
     }
+    let consistent = is_hex64(&p.hwid) && hwid_from_sources(&p.sources) == p.hwid;
+    if !consistent {
+        eprintln!("AVISO: el HWID no coincide con sus fuentes (bloque manipulado o dañado).");
+    }
+    eprintln!("Nota: el ID es auto-informado por el .exe; que pase estas comprobaciones no prueba que venga del checker oficial.");
     let matches = extract_findings(&html).map(|f| findings_hash(&f) == p.findings_hash).unwrap_or(false);
-    if matches {
+    if matches && consistent {
         Ok(0)
     } else {
         eprintln!("AVISO: los resultados no coinciden con el bloque (informe editado o bloque copiado de otro informe).");

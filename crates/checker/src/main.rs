@@ -1,4 +1,5 @@
 mod elevate;
+mod extras;
 mod folders;
 mod history;
 mod hwid_sources;
@@ -61,6 +62,7 @@ fn run(args: &Args) -> Result<PathBuf, String> {
     steps.push(("PowerShell y launcher", Box::new(|o| history::check(o, &sid, args.launcher_log.as_deref()))));
     steps.push(("Hora del sistema", Box::new(timecheck::check)));
     steps.push(("Red, hosts y navegadores", Box::new(network::check)));
+    steps.push(("Sistema (Secure Boot, VM, Amcache)", Box::new(extras::check)));
 
     let mut findings: Vec<Finding> = Vec::new();
     for (name, f) in &steps {

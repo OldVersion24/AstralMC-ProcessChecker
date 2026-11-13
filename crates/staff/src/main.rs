@@ -1,4 +1,4 @@
-use astral_core::{extract_findings, hwid_from_sources, extract_token, findings_hash, generate_keypair, open};
+use astral_core::{extract_findings, hwid_from_sources, likely_same_pc, IdPayload, extract_token, findings_hash, generate_keypair, open};
 use clap::{Parser, Subcommand};
 use std::{fs, path::PathBuf, process::ExitCode};
 
@@ -19,6 +19,12 @@ enum Cmd {
     /// Descifra el ID de un informe .html
     Read {
         informe: PathBuf,
+        #[arg(long)]
+        key: PathBuf,
+    },
+    /// Compara varios informes y avisa si dos vienen del mismo PC
+    Compare {
+        informes: Vec<PathBuf>,
         #[arg(long)]
         key: PathBuf,
     },
@@ -78,10 +84,60 @@ fn read(informe: PathBuf, key: PathBuf) -> Result<u8, String> {
     }
 }
 
+/// Pares de informes que parecen del mismo PC: (i, j, motivo). Los de baja fiabilidad no se acusan.
+fn matches(items: &[(String, IdPayload)]) -> Vec<(usize, usize, &'static str)> {
+    let mut out = Vec::new();
+    for i in 0..items.len() {
+        for j in i + 1..items.len() {
+            let (a, b) = (&items[i].1, &items[j].1);
+            if a.low_reliability || b.low_reliability {
+                continue;
+            }
+            if a.hwid == b.hwid {
+                out.push((i, j, "HWID idéntico"));
+            } else if likely_same_pc(&a.sources, &b.sources) {
+                out.push((i, j, "3 o más fuentes fiables coinciden"));
+            }
+        }
+    }
+    out
+}
+
+fn compare(informes: Vec<PathBuf>, key: PathBuf) -> Result<u8, String> {
+    if informes.len() < 2 {
+        return Err("hacen falta al menos 2 informes".into());
+    }
+    let secret = fs::read_to_string(&key).map_err(|e| format!("no se pudo leer la clave: {e}"))?;
+    let mut items = Vec::new();
+    for p in &informes {
+        let html = fs::read_to_string(p).map_err(|e| format!("no se pudo leer {}: {e}", p.display()))?;
+        let token = extract_token(&html).ok_or_else(|| format!("{}: no contiene bloque de ID", p.display()))?;
+        let payload = open(&token, &secret).map_err(|e| format!("{}: {e}", p.display()))?;
+        let label = p.file_name().map_or_else(|| p.display().to_string(), |n| n.to_string_lossy().into_owned());
+        items.push((clean(&label), payload));
+    }
+    for (l, p) in &items {
+        if p.low_reliability {
+            eprintln!("Nota: {l} tiene fiabilidad BAJA y no se compara.");
+        }
+    }
+    let found = matches(&items);
+    for (i, j, why) in &found {
+        println!("{}  <->  {}   mismo PC probable ({why})", items[*i].0, items[*j].0);
+    }
+    if found.is_empty() {
+        println!("Sin coincidencias entre {} informes.", items.len());
+        Ok(0)
+    } else {
+        Ok(3)
+    }
+}
+
 fn main() -> ExitCode {
     let r = match Cli::parse().cmd {
         Cmd::Keygen { out } => keygen(out),
         Cmd::Read { informe, key } => read(informe, key),
+        Cmd::Compare { informes, key } => compare(informes, key),
     };
     match r {
         Ok(c) => ExitCode::from(c),

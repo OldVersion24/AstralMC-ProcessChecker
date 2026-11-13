@@ -89,3 +89,41 @@ fn read_flags_hwid_not_matching_sources_and_strips_escapes() {
     assert!(!String::from_utf8(out.stdout).unwrap().contains('\x1b'));
     assert!(String::from_utf8(out.stderr).unwrap().contains("no coincide con sus fuentes"));
 }
+
+fn report_with(pk: &str, raw: [&str; 4]) -> String {
+    let f: Vec<Finding> = vec![];
+    let r: Vec<(&str, Option<String>)> = SOURCES.iter().zip(raw).map(|(n, v)| (*n, Some(v.to_string()))).collect();
+    let h = compute_hwid(&r);
+    let p = IdPayload { v: 1, hwid: h.hwid, low_reliability: h.low_reliability, sources: h.sources, findings_hash: findings_hash(&f), utc: "t".into(), checker: "1".into() };
+    format!("{}{}", render_block(&seal(&p, pk).unwrap()), render_findings_json(&f))
+}
+
+#[test]
+fn compare_flags_same_pc_and_ignores_unrelated() {
+    let (d, pk) = setup();
+    let w = |n: &str, c: String| { let p = d.path().join(n); fs::write(&p, c).unwrap(); p };
+    let a = w("a.html", report_with(&pk, ["u1", "s1", "d1", "g1"]));
+    let b = w("b.html", report_with(&pk, ["u1", "s1", "dX", "g1"])); // 3 de 4
+    let c = w("c.html", report_with(&pk, ["u9", "s9", "d9", "g9"]));
+    let key = d.path().join("astral-staff.key");
+    let out = staff().arg("compare").arg(&a).arg(&b).arg("--key").arg(&key).output().unwrap();
+    assert_eq!(out.status.code(), Some(3));
+    let s = String::from_utf8(out.stdout).unwrap();
+    assert!(s.contains("a.html") && s.contains("b.html") && s.contains("mismo PC probable"));
+    let out = staff().arg("compare").arg(&a).arg(&c).arg("--key").arg(&key).output().unwrap();
+    assert_eq!(out.status.code(), Some(0));
+}
+
+#[test]
+fn compare_needs_two_reports_and_skips_low_reliability() {
+    let (d, pk) = setup();
+    let key = d.path().join("astral-staff.key");
+    let a = d.path().join("a.html");
+    fs::write(&a, report_with(&pk, ["", "", "", "g1"])).unwrap();
+    let b = d.path().join("b.html");
+    fs::write(&b, report_with(&pk, ["", "", "", "g1"])).unwrap();
+    assert_eq!(staff().arg("compare").arg(&a).arg("--key").arg(&key).output().unwrap().status.code(), Some(1));
+    let out = staff().arg("compare").arg(&a).arg(&b).arg("--key").arg(&key).output().unwrap();
+    assert_eq!(out.status.code(), Some(0));
+    assert!(String::from_utf8(out.stderr).unwrap().contains("fiabilidad BAJA"));
+}

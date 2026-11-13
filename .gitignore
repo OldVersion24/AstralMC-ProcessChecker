@@ -4,3 +4,6 @@ dist/
 __pycache__/
 AstralChecks_*.html
 AstralChecks_*.json
+target/
+*.key
+.superpowers/

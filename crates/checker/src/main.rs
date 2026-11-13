@@ -1,6 +1,9 @@
 mod hwid_sources;
+mod reg;
 mod report;
+mod services;
 mod smbios;
+mod util;
 
 use astral_core::{compute_hwid, findings_hash, seal, Finding, IdPayload, Status};
 use clap::Parser;
@@ -27,30 +30,15 @@ struct Args {
     no_pause: bool,
 }
 
-/// Segundos Unix → fecha ISO-8601 UTC, sin dependencias.
-fn utc_now() -> String {
-    let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs()) as i64;
-    let (days, rem) = (secs.div_euclid(86400), secs.rem_euclid(86400));
-    let z = days + 719468;
-    let era = z.div_euclid(146097);
-    let doe = z.rem_euclid(146097);
-    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let d = doy - (153 * mp + 2) / 5 + 1;
-    let m = if mp < 10 { mp + 3 } else { mp - 9 };
-    let y = yoe + era * 400 + i64::from(m <= 2);
-    format!("{y:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}Z", rem / 3600, rem % 3600 / 60, rem % 60)
-}
-
 fn run(args: &Args) -> Result<PathBuf, String> {
-    let findings = vec![Finding {
+    let mut findings = vec![Finding {
         cat: "General".into(),
         title: "Versión de AstralChecks".into(),
         status: Status::Info,
         detail: VERSION.into(),
         fix: String::new(),
     }];
+    services::check(&mut findings);
     let h = compute_hwid(&hwid_sources::read_raw_sources());
     let payload = IdPayload {
         v: 1,
@@ -58,11 +46,11 @@ fn run(args: &Args) -> Result<PathBuf, String> {
         low_reliability: h.low_reliability,
         sources: h.sources,
         findings_hash: findings_hash(&findings),
-        utc: utc_now(),
+        utc: util::unix_to_utc(util::now_secs()),
         checker: VERSION.into(),
     };
     let token = seal(&payload, PUBKEY).map_err(|e| e.to_string())?;
-    let path = args.out.clone().unwrap_or_else(|| PathBuf::from(format!("AstralChecks_{}.html", utc_now().replace(':', "-"))));
+    let path = args.out.clone().unwrap_or_else(|| PathBuf::from(format!("AstralChecks_{}.html", util::unix_to_utc(util::now_secs()).replace(':', "-"))));
     fs::write(&path, report::build_report(&findings, &token)).map_err(|e| format!("no se pudo guardar el informe: {e}"))?;
     Ok(path)
 }

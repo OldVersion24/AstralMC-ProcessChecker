@@ -1,6 +1,10 @@
+pub mod block;
 pub mod finding;
+pub mod hwid;
 pub mod payload;
 pub mod seal;
+pub use block::{extract_findings, extract_token, render_block, render_findings_json};
 pub use finding::{findings_hash, Finding, Status};
+pub use hwid::{compute_hwid, is_junk, likely_same_pc, Hwid, SOURCES};
 pub use payload::{IdPayload, SourceHash};
 pub use seal::{generate_keypair, open, seal, IdError};

@@ -1,5 +1,6 @@
 mod hwid_sources;
 mod reg;
+mod registry;
 mod report;
 mod services;
 mod smbios;
@@ -38,6 +39,7 @@ fn run(args: &Args) -> Result<PathBuf, String> {
         detail: VERSION.into(),
         fix: String::new(),
     }];
+    registry::check(&mut findings);
     services::check(&mut findings);
     let h = compute_hwid(&hwid_sources::read_raw_sources());
     let payload = IdPayload {

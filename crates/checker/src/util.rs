@@ -1,8 +1,33 @@
 use std::process::Command;
 
-/// Ejecuta un programa sin ventana y devuelve (código, stdout). Código -1 si no se pudo lanzar.
+/// Carpeta System32 según Windows (`GetSystemDirectoryW`), no según variables de entorno.
+#[cfg(windows)]
+fn system_dir() -> String {
+    let mut buf = [0u16; 260];
+    let n = unsafe { windows_sys::Win32::System::SystemInformation::GetSystemDirectoryW(buf.as_mut_ptr(), buf.len() as u32) } as usize;
+    if n == 0 || n >= buf.len() { r"C:\Windows\System32".into() } else { String::from_utf16_lossy(&buf[..n]) }
+}
+
+/// Ruta absoluta de una herramienta del sistema, para no ejecutar un .exe plantado junto
+/// al programa o en el directorio actual mientras corremos como administrador.
+pub fn resolve(prog: &str) -> std::path::PathBuf {
+    #[cfg(windows)]
+    {
+        let sys = system_dir();
+        return match prog {
+            "powershell" => format!("{sys}\\WindowsPowerShell\\v1.0\\powershell.exe").into(),
+            p => format!("{sys}\\{p}.exe").into(),
+        };
+    }
+    #[cfg(not(windows))]
+    {
+        prog.into()
+    }
+}
+
+/// Ejecuta una herramienta del sistema sin ventana y devuelve (código, stdout). Código -1 si no se pudo lanzar.
 pub fn run(prog: &str, args: &[&str]) -> (i32, String) {
-    let mut c = Command::new(prog);
+    let mut c = Command::new(resolve(prog));
     c.args(args);
     #[cfg(windows)]
     {
@@ -95,8 +120,17 @@ pub fn psj(script: &str) -> Vec<serde_json::Value> {
     }
 }
 
+/// Literal de PowerShell entre comillas simples. PowerShell trata también ‘ ’ ‚ ‛ como comilla simple, así que se duplican todas.
 pub fn psq(s: &str) -> String {
-    format!("'{}'", s.replace('\'', "''"))
+    let mut o = String::from("'");
+    for c in s.chars() {
+        o.push(c);
+        if matches!(c, '\'' | '\u{2018}' | '\u{2019}' | '\u{201A}' | '\u{201B}') {
+            o.push(c);
+        }
+    }
+    o.push('\'');
+    o
 }
 
 #[cfg(test)]
@@ -109,5 +143,6 @@ mod tests2 {
         assert_eq!(parse_iso_utc("basura"), None);
         assert_eq!(filetime_to_unix(133_444_736_000_000_000), 1_700_000_000);
         assert_eq!(psq("a'b"), "'a''b'");
+        assert_eq!(psq("a\u{2019}; calc \u{2019}"), "'a\u{2019}\u{2019}; calc \u{2019}\u{2019}'");
     }
 }

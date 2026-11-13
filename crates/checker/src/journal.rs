@@ -41,7 +41,7 @@ pub fn analyze(hits: &[String]) -> Analysis {
 
 fn read_journal(drive: &str, start: u64, maxlines: usize, maxsec: u64) -> (usize, Vec<String>) {
     let key = Regex::new(r"(?i)\.pf(\W|$)|consolehost_history|javalauncher|\.evtx|automaticdestinations-ms|customdestinations-ms|sysmain|fileinfo\.sys|\.lnk(\W|$)").unwrap();
-    let mut cmd = Command::new("fsutil");
+    let mut cmd = Command::new(crate::util::resolve("fsutil"));
     cmd.args(["usn", "readjournal", drive, &format!("startusn={start}"), "csv"]).stdout(Stdio::piped()).stderr(Stdio::null());
     #[cfg(windows)]
     {

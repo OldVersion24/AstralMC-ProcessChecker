@@ -126,7 +126,7 @@ fn main() {
         Ok(path) => {
             #[cfg(windows)]
             if !args.no_open {
-                let _ = std::process::Command::new("cmd").args(["/C", "start", ""]).arg(&path).status();
+                let _ = std::process::Command::new(util::resolve("cmd")).args(["/C", "start", ""]).arg(&path).status();
             }
             let _ = path;
             0

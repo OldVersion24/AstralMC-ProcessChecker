@@ -1,0 +1,19 @@
+[package]
+name = "checker"
+version.workspace = true
+edition.workspace = true
+
+[[bin]]
+name = "AstralChecks"
+path = "src/main.rs"
+
+[dependencies]
+astral-core = { path = "../core" }
+clap = { version = "4", features = ["derive"] }
+serde_json = "1"
+regex = "1"
+glob = "0.3"
+
+[target.'cfg(windows)'.dependencies]
+winreg = "0.52"
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_IO", "Win32_System_Ioctl", "Win32_System_SystemInformation", "Win32_System_Services", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging", "Win32_System_Diagnostics_ToolHelp"] }

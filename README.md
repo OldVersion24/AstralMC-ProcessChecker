@@ -46,7 +46,7 @@ Son servicios que Windows trae **activos de fábrica**. Tenerlos encendidos no b
 > Si arreglaste algo en rojo, ya sea tú con los comandos del informe o el SS Team por ti, **tienes que reiniciar el PC y volver a escanearte** para comprobar que todo quedó encendido. Hazlo **antes** de abrir Minecraft.
 > Encender o reiniciar un servicio en la misma sesión (con el juego abierto, a mitad de la SS o sin reiniciar el PC) **puede ser motivo de sanción**. Arreglar a última hora no sirve: arregla, reinicia y escanéate de nuevo.
 
-> Windows SmartScreen o el antivirus pueden avisar porque el `.exe` no está firmado y pide administrador. Pulsa "Más información" → "Ejecutar de todas formas", o ejecuta el `.py` directamente con Python (ver abajo).
+> Windows SmartScreen o el antivirus pueden avisar porque el `.exe` no está firmado y pide administrador. Pulsa "Más información" → "Ejecutar de todas formas", o compílalo tú mismo desde el código (ver abajo).
 
 ## Qué revisa
 
@@ -58,6 +58,7 @@ Son servicios que Windows trae **activos de fábrica**. Tenerlos encendidos no b
 | Journaling (USN) | Que el journal de NTFS exista y no se haya borrado/recreado. |
 | PowerShell y launcher | Historial de PowerShell y `javalauncher.log` intactos. |
 | Hora del sistema | Reloj sincronizado y sin cambios de hora sospechosos; logs de eventos no borrados. |
+| Sistema (v1.0) | Secure Boot, modo de pruebas de drivers, máquina virtual, ShimCache/Amcache y carpeta `mods`. |
 | Red y navegadores | Archivo `hosts`, firewall, proxy y políticas/extensiones que bloqueen páginas o descargas. |
 
 Lo más importante es la sección **Servicios**. Los demás puntos te avisan de cosas que pueden dificultar la SS; un aviso en amarillo **no** es una sanción por sí solo.
@@ -68,32 +69,39 @@ Lo más importante es la sección **Servicios**. Los demás puntos te avisan de 
 - **No envía nada a internet**: el informe se guarda en tu PC, junto al `.exe`. La única conexión es una consulta de hora a un servidor NTP público (`time.windows.com`) para comparar tu reloj.
 - No instala nada ni se queda abierto.
 
+**ID de máquina cifrado (v1.0):** el informe incluye un bloque visible, «ID de informe» (`AST1-…`), con un identificador cifrado de tu PC (derivado de la BIOS, la placa, el disco y el `MachineGuid`). Solo el staff de AstralMC puede leerlo con su herramienta. No contiene tu nombre ni ninguna otra identidad, y sigue sin enviarse a ningún sitio: el informe se queda en tu PC.
+
 **Privacidad:** el informe incluye el nombre de tu PC, rutas de archivos (por ejemplo, lo que borraste a la papelera en los últimos 3 días) y tus extensiones del navegador. Es para ti; compártelo solo con el staff de AstralMC (por ejemplo, en un ticket si necesitas ayuda).
 
 ## Verificación
 
-El `.exe` de la Release se compila directamente desde `AstralChecks.py` de este repositorio con PyInstaller. El SHA-256 está en las notas de la Release. Para comprobarlo:
+El `.exe` de la Release se compila directamente desde el código Rust de este repositorio (`cargo build --release --locked`) en GitHub Actions. El SHA-256 está en las notas de la Release. Para comprobarlo:
 
 ```bat
 certutil -hashfile AstralChecks.exe SHA256
 ```
 
-### Ejecutarlo con Python (sin .exe)
-
-Requiere Windows 10/11 y Python 3 (probado en 3.11 y 3.12). Sin dependencias externas.
-
-```bat
-python AstralChecks.py
-```
-
 ### Compilarlo tú mismo
 
+Requiere Rust (versión fijada en `rust-toolchain.toml`) en Windows 10/11.
+
 ```bat
-pip install pyinstaller
-pyinstaller --onefile --uac-admin --name AstralChecks AstralChecks.py
+cargo build --release --locked
 ```
 
-El `.exe` queda en `dist\`. También puedes usar `build.bat`.
+Genera `target\release\AstralChecks.exe` (el comprobador) y `target\release\staff.exe` (herramienta del staff). También puedes usar `build.bat`. El workflow `release.yml` hace lo mismo al publicar un tag `v*` y adjunta el SHA-256; se niega a publicar si `crates/checker/pubkey.txt` sigue siendo la clave de pruebas.
+
+> `AstralChecks.py` (v0.4, Python) se conserva en el repositorio solo como referencia hasta confirmar la paridad en Windows; la versión oficial es la de Rust.
+
+### Herramienta de staff (Rust)
+
+```bat
+cargo build --release --locked
+staff keygen --out RUTA          :: crea astral-staff.key; imprime la clave pública para crates/checker/pubkey.txt
+staff read informe.html --key RUTA\astral-staff.key
+```
+
+`staff compare` descifra varios informes y avisa (código de salida 3) si dos parecen del mismo PC: HWID idéntico o 3 de 4 fuentes fiables iguales. Los informes de fiabilidad baja no se comparan. `staff read` muestra el HWID y avisa (código de salida 2) si los resultados del HTML no coinciden con el bloque cifrado. La clave privada no se sube nunca al repositorio. `crates/checker/pubkey.txt` contiene una clave de **pruebas**: se reemplaza antes de cada Release.
 
 ### Opciones
 
@@ -119,6 +127,7 @@ El `.exe` queda en `dist\`. También puedes usar `build.bat`.
 - Needs administrator rights to read services, Prefetch and Windows logs.
 - Every red item comes with the command to fix it (copy button). You can also open a ticket and the SS Team will help you.
 - ⚠️ **Mandatory:** after fixing anything (yourself or with the SS Team's help), **restart your PC and scan again** to confirm everything is running, **before** opening Minecraft. Starting or restarting a service in the same session (game open, mid-SS or without rebooting) can be punished.
-- The `.exe` is built from `AstralChecks.py` with PyInstaller; the SHA-256 is in the Release notes. You can also run `python AstralChecks.py` or build it yourself (see above).
+- The `.exe` is built from the Rust source in this repository by GitHub Actions; the SHA-256 is in the Release notes. You can also build it yourself with `cargo build --release --locked` (see above).
+- Every report carries an encrypted, **visible** machine ID that only AstralMC staff can read. It contains no name or other identity.
 
 Download it only from this repository.

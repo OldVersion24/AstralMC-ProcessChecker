@@ -1,0 +1,32 @@
+name: release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rechazar la clave pública de pruebas
+        shell: bash
+        run: |
+          if [ "$(tr -d '\r\n ' < crates/checker/pubkey.txt)" = "BK9nPAxHfg0nUtLm+zMGvybjJDADRhX3MUUw+pQhJRU=" ]; then
+            echo "crates/checker/pubkey.txt es la clave de PRUEBAS; pon la de producción antes de publicar." >&2
+            exit 1
+          fi
+      - run: cargo test --workspace --locked
+      - run: cargo build --release --locked
+      - name: SHA-256
+        shell: pwsh
+        run: |
+          Copy-Item target/release/AstralChecks.exe AstralChecks.exe
+          Copy-Item target/release/staff.exe staff.exe
+          "AstralChecks.exe  $((Get-FileHash AstralChecks.exe -Algorithm SHA256).Hash)" | Out-File SHA256.txt -Encoding ascii
+          "staff.exe  $((Get-FileHash staff.exe -Algorithm SHA256).Hash)" | Out-File SHA256.txt -Append -Encoding ascii
+      - name: Publicar Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "${{ github.ref_name }}" AstralChecks.exe staff.exe SHA256.txt --title "${{ github.ref_name }}" --notes-file SHA256.txt

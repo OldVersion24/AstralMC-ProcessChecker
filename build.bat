@@ -1,9 +1,9 @@
 @echo off
-rem Compila AstralChecks.exe desde AstralChecks.py (necesita Python 3 instalado).
+rem Compila AstralChecks.exe y staff.exe (necesita Rust: https://rustup.rs).
 cd /d "%~dp0"
-python -m pip install --upgrade pyinstaller
-python -m PyInstaller --onefile --uac-admin --clean --name AstralChecks AstralChecks.py
+cargo build --release --locked
 echo.
-echo Listo: dist\AstralChecks.exe
-certutil -hashfile dist\AstralChecks.exe SHA256
+echo Listo: target\release\AstralChecks.exe y target\release\staff.exe
+certutil -hashfile target\release\AstralChecks.exe SHA256
+certutil -hashfile target\release\staff.exe SHA256
 pause
